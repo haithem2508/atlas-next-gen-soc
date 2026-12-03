@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" role="img" aria-labelledby="title desc">
+<title id="title">Lifecycle of a streaming analyst turn</title><desc id="desc">The analyst prepares a session, invokes the model with tools, executes requested tools concurrently, returns evidence to the model, and streams a response.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#70c4d3"/></marker></defs>
+<rect width="960" height="460" rx="22" fill="#10212d"/>
+<text x="40" y="49" font-family="system-ui,sans-serif" font-size="27" font-weight="700" fill="#f1f8fb">Lifecycle of a streaming analyst turn</text>
+<g fill="none" stroke="#70c4d3" stroke-width="2.5" marker-end="url(#arrow)">
+  <path d="M280 119 H360"/>
+  <path d="M600 119 H680"/>
+  <path d="M800 153 V220"/>
+  <path d="M680 254 H600"/>
+  <path d="M480 220 V178 H745 V153"/>
+  <path d="M920 119 H940 V399 H920"/>
+  <path d="M680 399 H600"/>
+  <path d="M360 399 H280"/>
+</g>
+<g font-family="system-ui,sans-serif">
+<rect x="40" y="85" width="240" height="68" rx="11" fill="#193748" stroke="#4b8595"/>
+<text x="160" y="112" text-anchor="middle" fill="#f1f8fb" font-weight="700" font-size="18">POST /api/chat</text>
+<text x="160" y="136" text-anchor="middle" fill="#b7d9e1" font-size="14">Prompt and session context</text></g>
+<g font-family="system-ui,sans-serif">
+<rect x="360" y="85" width="240" height="68" rx="11" fill="#193748" stroke="#4b8595"/>
+<text x="480" y="112" text-anchor="middle" fill="#f1f8fb" font-weight="700" font-size="18">Prepare the turn</text>
+<text x="480" y="136" text-anchor="middle" fill="#b7d9e1" font-size="14">Select model and bind tools</text></g>
+<g font-family="system-ui,sans-serif">
+<rect x="680" y="85" width="240" height="68" rx="11" fill="#193748" stroke="#4b8595"/>
+<text x="800" y="112" text-anchor="middle" fill="#f1f8fb" font-weight="700" font-size="18">Invoke the model</text>
+<text x="800" y="136" text-anchor="middle" fill="#b7d9e1" font-size="14">Prompt, evidence, and history</text></g>
+<g font-family="system-ui,sans-serif">
+<rect x="680" y="220" width="240" height="68" rx="11" fill="#193748" stroke="#4b8595"/>
+<text x="800" y="247" text-anchor="middle" fill="#f1f8fb" font-weight="700" font-size="18">Execute requested tools</text>
+<text x="800" y="271" text-anchor="middle" fill="#b7d9e1" font-size="14">Concurrent calls in a batch</text></g>
+<g font-family="system-ui,sans-serif">
+<rect x="360" y="220" width="240" height="68" rx="11" fill="#193748" stroke="#4b8595"/>
+<text x="480" y="247" text-anchor="middle" fill="#f1f8fb" font-weight="700" font-size="18">Return evidence</text>
+<text x="480" y="271" text-anchor="middle" fill="#b7d9e1" font-size="14">ToolMessage and result SSE</text></g>
+<g font-family="system-ui,sans-serif">
+<rect x="680" y="365" width="240" height="68" rx="11" fill="#193748" stroke="#4b8595"/>
+<text x="800" y="392" text-anchor="middle" fill="#f1f8fb" font-weight="700" font-size="18">Synthesize response</text>
+<text x="800" y="416" text-anchor="middle" fill="#b7d9e1" font-size="14">Return final answer text</text></g>
+<g font-family="system-ui,sans-serif">
+<rect x="360" y="365" width="240" height="68" rx="11" fill="#193748" stroke="#4b8595"/>
+<text x="480" y="392" text-anchor="middle" fill="#f1f8fb" font-weight="700" font-size="18">Emit final SSE</text>
+<text x="480" y="416" text-anchor="middle" fill="#b7d9e1" font-size="14">token → response → done</text></g>
+<g font-family="system-ui,sans-serif">
+<rect x="40" y="365" width="240" height="68" rx="11" fill="#193748" stroke="#4b8595"/>
+<text x="160" y="392" text-anchor="middle" fill="#f1f8fb" font-weight="700" font-size="18">Analyst client</text>
+<text x="160" y="416" text-anchor="middle" fill="#b7d9e1" font-size="14">Render progress and answer</text></g>
+</svg>

@@ -6,6 +6,7 @@ src = "docs/book"
 
 [output.html]
 git-repository-url = "https://github.com/haithem2508/atlas-next-gen-soc"
+additional-css = ["docs/book/reading.css"]
 
 [output.html.search]
 enable = true

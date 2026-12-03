@@ -29,6 +29,9 @@ jobs:
         run: |
           mdbook build --dest-dir _site
           test -s _site/index.html
+          grep -q 'reading.css' _site/index.html
+          test -s _site/diagrams/telemetry-pipeline.svg
+          test -s _site/diagrams/analyst-streaming.svg
       - name: Upload GitHub Pages artifact
         id: upload
         uses: actions/upload-pages-artifact@v3

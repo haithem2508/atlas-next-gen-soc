@@ -1,0 +1,44 @@
+:root {
+    --content-max-width: 940px;
+}
+
+.content main {
+    font-size: 1.8rem;
+    line-height: 1.7;
+}
+
+.content h1 {
+    font-size: clamp(2.8rem, 4vw, 3.8rem);
+    line-height: 1.13;
+}
+
+.content h2 {
+    font-size: clamp(2.25rem, 3vw, 2.85rem);
+    line-height: 1.2;
+}
+
+.content h3 {
+    font-size: 2.05rem;
+    line-height: 1.3;
+}
+
+.content table {
+    font-size: 1em;
+    line-height: 1.5;
+}
+
+.content pre > code {
+    font-size: 1.5rem;
+    line-height: 1.6;
+}
+
+.sidebar .chapter {
+    font-size: 1.55rem;
+    line-height: 1.55;
+}
+
+.content img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
