@@ -49,3 +49,9 @@ build/
 *.sqlite3-*
 *.db-wal
 *.db-shm
+
+.gitignore
+.claude/*
+.claude
+.AGENT.MD
+.CLAUDE.MD
