@@ -1,82 +1,84 @@
+<div align="center">
+
 # Atlas SOC
 
-Atlas SOC is a research prototype for investigating security telemetry with a graph and a language model. It links events to the devices, users, processes, and network connections they describe, then lets an analyst ask questions about those relationships through a FastAPI service or a terminal interface.
+**A graph-backed security operations platform with a tool-using AI analyst**
 
-The [synthetic investigation](examples/README.md) follows one Sysmon network event from ingestion to an analyst question. It shows how Atlas associates a destination IP and port with the process that initiated the connection.
+Telemetry becomes a live Neo4j graph. An LLM investigates it through tools, and shows its work.
 
-## Documentation
+[**Read the documentation**](https://haithem2508.github.io/atlas-next-gen-soc/) · [Engineering tour](docs/book/tour.md) · [Architecture](docs/book/system-design.md) · [Quick start](#quick-start)
 
-Start with the [system architecture](docs/book/system-design.md), follow [one Sysmon event through the code](docs/book/investigation.md), then [add policy evidence](docs/book/knowledge-lab.md). The [evaluation guide](docs/book/review-method.md) explains how to test each layer independently.
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Neo4j](https://img.shields.io/badge/Neo4j-4581C3?logo=neo4j&logoColor=white)
+![RabbitMQ](https://img.shields.io/badge/RabbitMQ-FF6600?logo=rabbitmq&logoColor=white)
+![Qdrant](https://img.shields.io/badge/Qdrant-DC244C)
+![LangChain](https://img.shields.io/badge/LangChain-1C3C3C?logo=langchain&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+
+</div>
+
+![Atlas graph view showing a process linked to the file it created](docs/book/screenshots/atlas-process-file.png)
 
 ## Architecture
 
-1. **Ingest telemetry.** RabbitMQ delivers Windows Sysmon and Linux Wazuh events to graph workers. A separate consumer processes Suricata alerts.
-2. **Build the graph.** Workers normalize events and write entities and relationships to Neo4j. A snapshot worker persists selected graph states for inspection.
-3. **Investigate.** The analyst API and CLI expose tools for graph queries and Qdrant retrieval. The API streams tool activity and responses using server-sent events.
-4. **Document findings.** Atlas can generate PDF reports, inspect uploaded binaries through a static-analysis service, and connect to configured incident-response integrations.
-
-| Component | Source |
-| --- | --- |
-| Analyst API, CLI, and tool integrations | [services/analyst](services/analyst) |
-| Event parsers, RabbitMQ workers, and graph writes | [services/graph-ingestion](services/graph-ingestion) |
-| PDF extraction, embeddings, and Qdrant import | [services/knowledge-ingestion](services/knowledge-ingestion) |
-| Binary triage and optional Ghidra analysis | [services/static-analysis](services/static-analysis) |
-| Markdown ingestion and collection browsing | [interfaces/knowledge-control](interfaces/knowledge-control) |
-| Deployment scripts and infrastructure | [scripts](scripts) · [Docker Compose](docker-compose.yml) |
-
-See the [architecture and configuration guide](docs/architecture.md) for the queue topology, entry points, and integration settings.
-
-## System screenshots
-
-These screenshots show an existing Atlas deployment.
-
-![Atlas Neo4j graph with a process linked to a file](docs/book/screenshots/atlas-process-file.png)
-
-*Atlas graph view showing a process linked to the file it created.*
-
-![Atlas deployment architecture from telemetry collection to analysis](docs/book/screenshots/atlas-architecture.png)
-
-*Deployment diagram showing telemetry collection, SIEM processing, alerting, and incident response.*
-
-<details>
-<summary>Project overview graphic</summary>
-
-![Atlas project overview graphic](docs/book/screenshots/atlas-project-overview.png)
-
-</details>
-
-[Read the documentation book](docs/book/SUMMARY.md) · [GitHub Pages](https://haithem2508.github.io/atlas-next-gen-soc/)
-
-## Local setup
-
-The startup script targets Linux with Python, Docker Compose, Ollama, curl, and the iproute2 utilities. The dependency manifest includes Torch and CUDA packages from the development environment. Installation on other platforms and CPU-only configurations has not been verified.
-
-From the repository root, activate a Python virtual environment and copy [the environment template](.env.example).
-
-```bash
-cp .env.example .env
+```mermaid
+flowchart LR
+    A["Sysmon · Wazuh · Suricata"] --> B["RabbitMQ"] --> C["Graph workers"] --> D[("Neo4j")]
+    E["PDF · Markdown"] --> F[("Qdrant")]
+    G["Suspicious binaries"] --> H["Ghidra analysis service"]
+    D --> I["AI analyst<br/>FastAPI · SSE"]
+    F --> I
+    H --> I
+    I <--> J["Bedrock / Ollama"]
+    I --> K["PDF reports · TheHive · Shuffle · Firewall"]
 ```
 
-Set `NEO4J_PASSWORD` in `.env`. If you are reusing a Neo4j volume, use its existing password. Then export the configuration, install the dependencies, and start the stack.
+## Engineering highlights
+
+| Area | What is built | Deep dive |
+| --- | --- | --- |
+| **Event-driven pipeline** | Six RabbitMQ consumers with durable queues, manual acknowledgement and idempotent `MERGE` writes | [Pipeline](docs/book/pipeline.md) |
+| **Multi-source parsing** | 22 Sysmon event IDs, Linux auditd/Wazuh categorization, Suricata EVE alerts | [Parsing](docs/book/ingestion-models.md) |
+| **Graph modelling** | Process ancestry, connections, files, registry, DNS, pipes and WMI | [Graph model](docs/book/graph.md) |
+| **Agentic AI** | Custom streaming tool loop, concurrent execution, context compaction, 48 tools | [Agent loop](docs/book/agent-loop.md) |
+| **LLM operations** | Provider fallback, token ledger, budget caps and kill switch | [Model routing](docs/book/model-routing.md) |
+| **RAG** | Three ingestion paths into Qdrant with collection-scoped retrieval | [Knowledge](docs/book/knowledge.md) |
+| **Malware analysis** | Ghidra headless pipeline with syscall, capability and IOC extraction | [Static analysis](docs/book/analysis.md) |
+| **SOAR automation** | YAML-to-Shuffle workflow compiler with branching and reusable blocks | [Compiler](docs/book/shuffle.md) |
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| [`services/graph-ingestion`](services/graph-ingestion) | Parsers, RabbitMQ workers, Neo4j operations |
+| [`services/analyst`](services/analyst) | API, CLI, agent tools, reports, integrations |
+| [`services/knowledge-ingestion`](services/knowledge-ingestion) | PDF extraction and embedding |
+| [`services/static-analysis`](services/static-analysis) | Binary triage and Ghidra analysis |
+| [`interfaces/knowledge-control`](interfaces/knowledge-control) | Knowledge base web interface |
+| [`scripts`](scripts) · [`docker-compose.yml`](docker-compose.yml) | Launch and infrastructure |
+| [`docs/book`](docs/book/SUMMARY.md) | The documentation book |
+
+## Quick start
+
+Linux with Python, Docker Compose and Ollama.
 
 ```bash
-set -a
-source ./.env
-set +a
-python -m pip install -r requirements.txt
+python3 -m venv .venv && source .venv/bin/activate
+cp .env.example .env                      # set NEO4J_PASSWORD
+set -a; source ./.env; set +a
+pip install -r requirements.txt -r services/static-analysis/requirements.txt
 bash scripts/start_atlas.sh
 ```
 
-| Entry point | Address or command |
-| --- | --- |
-| Analyst API and interactive API docs | `http://localhost:5500/docs` |
-| Knowledge Control | `http://localhost:8001` |
-| Neo4j Browser | `http://localhost:7474` |
-| Analyst CLI | `python services/analyst/modelCallBack.py` |
-| Shutdown | `bash scripts/stop_atlas.sh` |
+Then open <http://localhost:5500/docs> and follow [Lab 1](docs/book/investigation.md). Details and caveats are in [setup](docs/book/setup.md).
 
-The local setup uses Ollama with Qwen3 8B. The API can select a configured AWS Bedrock model when credentials and budget permit. The optional chat dashboard and standalone Neo4j bridge require additional frontend assets. The API docs and CLI are the entry points available in this checkout.
+## Deployment context
 
-## Review and verification
+![Lab deployment: collection, SIEM, alerting, SOAR and analysis](docs/book/screenshots/atlas-architecture.png)
 
-Use the [synthetic Sysmon fixture](examples/sysmon-network-connect.json) to inspect the expected graph relationship and compare it with the analyst’s answer on a configured stack. The walkthrough describes an expected result from one event. Live ingestion, model output, and third-party integrations were outside the static verification of this checkout.
+*A lab deployment around Atlas. The Wazuh, Elastic, TheHive, Cortex and MISP components are external to this repository.*
+
+## Status
+
+Research prototype, intended for isolated lab networks: the services have no authentication. The documentation separates what was verified from what is expected, and tracks defects openly in [Known limitations and roadmap](docs/book/limitations.md).

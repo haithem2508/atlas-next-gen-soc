@@ -902,7 +902,7 @@ def _fetch_live_data(devices: list | None = None, os: str | None = None) -> dict
     """)
 
     # ── Suspicious Processes ──────────────────────────────────────────────────
-    proc_join = "MATCH (p:PROCESS)-[:EXECUTES_ON]->(d:DEVICE)" if scope else "MATCH (p:PROCESS)"
+    proc_join = "MATCH (d:DEVICE)-[:SPAWNS]->(p:PROCESS)" if scope else "MATCH (p:PROCESS)"
     susp_procs = _q(f"""
         {proc_join}
         WHERE (p.process_name IN ['powershell.exe','cmd.exe','SecEdit.exe','wmic.exe',
@@ -957,10 +957,10 @@ def _fetch_live_data(devices: list | None = None, os: str | None = None) -> dict
             ORDER BY cnt DESC LIMIT 20
         """)
 
-    # ── Files — joined through PROCESS→DEVICE (ACCESSES) when scoped ────────────
+    # ── Files — joined through DEVICE→PROCESS→FILE when scoped ──────────────────
     if scope:
         susp_files = _q(f"""
-            MATCH (p:PROCESS)-[:EXECUTES_ON]->(d:DEVICE), (p)-[:ACCESSES]->(f:FILE)
+            MATCH (d:DEVICE)-[:SPAWNS]->(p:PROCESS)-[:CREATED_FILE|EXECUTED|LOADED_DLL]->(f:FILE)
             WHERE (f.extension IN ['ps1','vbs','bat','cmd','scr','hta','js']
                OR toLower(f.path) CONTAINS '\\\\temp\\\\'
                OR toLower(f.path) CONTAINS '/tmp/'){scope}
@@ -989,7 +989,7 @@ def _fetch_live_data(devices: list | None = None, os: str | None = None) -> dict
 
     # ── High-risk correlations ────────────────────────────────────────────────
     lolbin_users = _q(f"""
-        MATCH (u:USER)-[:USES]->(d:DEVICE)<-[:EXECUTES_ON]-(p:PROCESS)
+        MATCH (u:USER)-[:USES]->(d:DEVICE)-[:SPAWNS]->(p:PROCESS)
         WHERE (p.process_name IN ['powershell.exe','cmd.exe','wmic.exe','rundll32.exe',
               'certutil.exe','mshta.exe','cscript.exe','wscript.exe','bitsadmin.exe']){scope}
         RETURN DISTINCT u.full_name AS user, d.agent_name AS device, d.agent_ip AS ip,

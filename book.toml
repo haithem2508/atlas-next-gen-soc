@@ -1,12 +1,19 @@
 [book]
 title = "Atlas SOC"
-description = "Architecture, tooling, and investigations for the Atlas SOC research prototype"
+description = "A graph-backed security operations platform with a tool-using AI analyst: architecture, code walkthroughs and labs"
 language = "en"
 src = "docs/book"
 
 [output.html]
 git-repository-url = "https://github.com/haithem2508/atlas-next-gen-soc"
 additional-css = ["docs/book/reading.css"]
+additional-js = ["docs/book/mermaid-init.js"]
+default-theme = "light"
+preferred-dark-theme = "navy"
+
+[output.html.fold]
+enable = true
+level = 1
 
 [output.html.search]
 enable = true

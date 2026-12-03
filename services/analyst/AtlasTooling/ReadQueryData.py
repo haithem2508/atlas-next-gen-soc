@@ -281,8 +281,9 @@ get_connections_to_ip_tool = StructuredTool.from_function(
     func=get_connections_to_ip,
     name="get_connections_to_ip",
     description=(
-        "Get all connections to/from a specific IP address. "
-        "Returns: source → destination:port, protocol. "
+        "Get all connections to/from a specific IP address, and WHICH PROCESS made each one. "
+        "Returns: source:port → destination:port, protocol, process name and PID, device. "
+        "Use to answer which process or machine contacted an address. "
         "Use when you have a specific suspicious IP from threat intel or scanning. "
         "Also call seek_knowledge with the IP to check threat intel databases."
     ),
@@ -332,7 +333,8 @@ get_files_by_user_tool = StructuredTool.from_function(
     func=get_files_by_user,
     name="get_files_by_user",
     description=(
-        "Get files accessed or created by a specific user (via ACCESSES relationship). "
+        "Get files created, executed or loaded by processes on the devices a user uses. "
+        "Attribution is per device: on a shared machine, confirm which user acted. "
         "Returns: filename, extension, path. "
         "Look for: scripts (.ps1, .vbs, .bat), executables in TEMP, "
         "files in AppData\\Roaming. These are artifact/dropper indicators."
@@ -371,7 +373,7 @@ get_user_process_file_chain_tool = StructuredTool.from_function(
         "Returns: user, device, process, file — all correlated in one query. "
         "This is the primary tool for full incident reconstruction. "
         "Call this for any user flagged as HIGH/CRITICAL risk. "
-        "The chain reveals exactly what a user did, on which device, with which tool, and what files."
+        "Processes and files are attributed through the device the user uses, not to the user directly."
     ),
     args_schema=GetUserProcessFileChainInput,
 )

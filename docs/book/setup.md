@@ -1,41 +1,105 @@
 # Local setup
 
-Use Linux with Python, Docker Compose, Ollama, curl, and iproute2. Create and activate a virtual environment, copy the example environment file, and set a Neo4j password. Use the existing password if you reuse a database volume.
+## Requirements
+
+Linux, Python 3.10 or later, Docker with Compose, [Ollama](https://ollama.ai), `curl` and `ss`. Optional: Ghidra and a Java 21 JDK for deep analysis; `graphviz` for TheHive graph images.
+
+## Steps
 
 ```bash
-cp .env.example .env
-# Edit .env and set NEO4J_PASSWORD.
-set -a
-source ./.env
-set +a
-python -m pip install -r requirements.txt
+git clone https://github.com/haithem2508/atlas-next-gen-soc.git
+cd atlas-next-gen-soc
+python3 -m venv .venv && source .venv/bin/activate
+cp .env.example .env          # then set NEO4J_PASSWORD
+set -a; source ./.env; set +a
+python -m pip install -r requirements.txt -r services/static-analysis/requirements.txt
 bash scripts/start_atlas.sh
 ```
 
-| Service | Local endpoint |
+Both requirements files resolve together on Python 3.12. In a clean environment, installing everything except the Torch, CUDA and Transformers packages let the analyst API import, start and connect to Neo4j (the embedding model was stubbed). The pinned manifest includes GPU packages from the development environment; a full install and CPU-only operation are unverified. TheHive graph images also need the system `graphviz` binary.
+
+## What the launcher does
+
+| Phase | Action |
 | --- | --- |
-| Analyst API and OpenAPI | http://localhost:5500/docs |
-| Knowledge Control | http://localhost:8001 |
-| Neo4j Browser | http://localhost:7474 |
-| Qdrant | http://localhost:6333 |
-| RabbitMQ management | http://localhost:15672 |
-| Static-analysis service | http://localhost:5055 |
+| 0 | Check binaries and core Python packages; install if missing |
+| 1 | Start Neo4j, Qdrant and RabbitMQ unless their ports are already open |
+| 2 | Start Ollama, pull `qwen3:8b`, warm it |
+| 3 | Start analyst API, Knowledge Control, static-analysis service |
+| 4 | Start c1–c5 and the Suricata consumer |
+| 5 | Print a status table |
 
-Run the CLI with `python services/analyst/modelCallBack.py`, or stop the stack with `bash scripts/stop_atlas.sh`. The root Compose file manages Neo4j, Qdrant, and RabbitMQ. The startup script also launches the Python services and workers, checks Ollama, and uses `qwen3:8b`. The dependency manifest reflects the development environment and includes CUDA packages. CPU-only installation remains unverified.
+Flags: `--deps`, `--skip-deps`, `--deps-only`, `--help`. Logs go to `/tmp/atlas_logs/`, process IDs to `/tmp/atlas_pids/`.
 
-## Verify startup in dependency order
+```bash
+wait_for_port() {
+    local name="$1" port="$2" timeout="${3:-45}"
+    local elapsed=0
+    while ! ss -tlnp 2>/dev/null | grep -q ":$port "; do
+        if (( elapsed >= timeout )); then
+            fail "$name did not open port $port within ${timeout}s — check $LOG_DIR/"
+        fi
+        sleep 1
+        elapsed=$(( elapsed + 1 ))   # avoid (( n++ )) == 0 triggering set -e
+    done
+    ok "$name  ←  :$port"
+}
+```
+<div class="src"><a href="https://github.com/haithem2508/atlas-next-gen-soc/blob/main/scripts/start_atlas.sh#L77-L88"><code>start_atlas.sh</code> · lines 77–88</a></div>
 
-1. Run `docker compose ps` from the repository root. Check the Neo4j, Qdrant and RabbitMQ containers before investigating application failures.
-2. Open Neo4j Browser and authenticate with the credentials for the volume you started. A reachable HTTP port establishes that the browser responds. A successful database query also checks credentials and the database path.
-3. Open RabbitMQ management and check for the `new_logs` input queue and the `node_operations` exchange. These objects are declared by workers during startup. Seeing the management page alone does not establish that a consumer is listening.
-4. Check the application endpoints below. The first request goes to the analyst API, the second goes through its Qdrant client, and the third goes directly to the static-analysis service.
+## Endpoints
 
-```sh
+| Service | Address |
+| --- | --- |
+| Analyst API docs | <http://localhost:5500/docs> |
+| Knowledge Control | <http://localhost:8001> |
+| Static analysis docs | <http://localhost:5055/docs> |
+| Neo4j Browser | <http://localhost:7474> |
+| Qdrant dashboard | <http://localhost:6333/dashboard> |
+| RabbitMQ management | <http://localhost:15672> |
+
+## Verify in dependency order
+
+```bash
+docker compose ps
 curl -sS http://localhost:5500/health
 curl -sS http://localhost:5500/kb/collections
 curl -sS http://localhost:5055/health
 ```
 
-5. Open a new session in the analyst API or CLI. For a graph-only fixture, start with [Lab 1](investigation.md). To test document ingestion and collection scoping independently, start with [Lab 2](knowledge-lab.md).
+## Stop
 
-The environment template lists optional integration endpoints separately. The two labs cover local graph investigation and document retrieval. External case creation, reputation services and workflow deployment require their respective services and credentials. Logs under `/tmp/atlas_logs/` can help identify which process exited during startup.
+```bash
+bash scripts/stop_atlas.sh         # Python services and workers
+bash scripts/stop_atlas.sh --all   # also Ollama and containers
+```
+
+The dashboard front end and the standalone Neo4j bridge are optional and not included; the launcher skips the bridge when absent.
+
+## Infrastructure definition
+
+```yaml
+neo4j:
+  image: neo4j:latest
+  container_name: atlas-neo4j
+  environment:
+    - NEO4J_AUTH=${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:?Set NEO4J_PASSWORD}
+    - NEO4J_PLUGINS=["apoc"]
+    - NEO4J_dbms_security_procedures_unrestricted=apoc.*
+    - NEO4J_dbms_memory_heap_initial__size=512m
+    - NEO4J_dbms_memory_heap_max__size=2G
+  ports:
+    - "7474:7474"
+    - "7687:7687"
+  volumes:
+    - neo4j_data:/data
+    - neo4j_logs:/logs
+    - neo4j_plugins:/plugins
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "wget", "-qO-", "http://localhost:7474"]
+    interval: 10s
+    timeout: 5s
+    retries: 10
+```
+<div class="src"><a href="https://github.com/haithem2508/atlas-next-gen-soc/blob/main/docker-compose.yml#L3-L24"><code>docker-compose.yml</code> · lines 3–24</a></div>

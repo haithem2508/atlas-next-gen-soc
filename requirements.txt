@@ -99,3 +99,10 @@ uvicorn
 python-dotenv
 python-multipart
 reportlab
+
+# Analyst imports: API server, graph queries, Bedrock, TheHive graph images
+fastapi==0.165.1
+langchain-neo4j==0.10.0
+langchain-aws==1.4.1
+boto3==1.44.18
+graphviz==0.21

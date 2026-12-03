@@ -1,32 +1,194 @@
-# How three telemetry sources become graph data
+# Event routing and Sysmon parsing
 
-The graph preserves different kinds of evidence from endpoint and network telemetry. Start with the source of a record, then choose the parser and graph model that apply to it.
+## c1: classify once, route
 
-## Windows Sysmon
+```python
+def callback(ch, method, properties, body):
+    try:
+        log_dict = json.loads(body.decode())
 
-1. c1 uses the Sysmon event ID to classify create, lifecycle and edge-only events.
-2. The Sysmon parser constructs the subset of entities present in that event. Event 1 yields process information. Event 3 can yield a process and a network connection. Event 22 supplies a DNS query. Missing fields can leave a particular entity absent.
-3. c2 merges the entities selected by the event branch, and c4 attaches relationships. Lifecycle events go through c3, which handles updates or termination. Edge-only events can reach c4 without a new-node step.
+        if is_linux_log(log_dict):
+            # Linux Wazuh alert — always create, c2 will dispatch by category
+            log_dict['_event_id']  = None
+            log_dict['_operation'] = 'create'
+            log_dict['_os']        = 'linux'
+            routing_key = 'create'
+            queue_name  = 'node_create'
+            # rule.id may be nested or flat depending on the log shipper
+            rule_id = (log_dict.get("rule") or {}).get("id") or log_dict.get("rule.id", "n/a")
+            print(f"→ {queue_name:15s} | event_id=linux | op=create | rule={rule_id}", flush=True)
+        else:
+            event_id  = get_event_id(log_dict)
+            operation = get_operation(event_id)
 
-| c2 entity | Merge key used by its helper | Interpretation |
-| --- | --- | --- |
-| Process with GUID | Process GUID | Records carrying the same GUID can refer back to one process |
-| Process without GUID | Agent ID, process name, PID | PID reuse can complicate interpretation over long time windows |
-| Network connection | Source IP, destination IP, source port, destination port | Host identity and transport are outside this helper's merge key |
-| User | Username | Review domain and device context when names recur |
-| File | Path | The same path string can appear on multiple machines |
-| DNS query | Query name | Repeated observations can contribute to one graph entity |
+            log_dict['_event_id']  = event_id
+            log_dict['_operation'] = operation
+            log_dict['_os']        = 'windows'
 
-These keys determine what a graph count means. For example, a connection node can represent several observations with the same four endpoint fields. To estimate event frequency, use an event source with the required timestamps and counting semantics. [Node merge helpers](https://github.com/haithem2508/atlas-next-gen-soc/blob/main/services/graph-ingestion/c2-create_new_node.py)
+            if event_id in EDGE_ONLY_IDS:
+                routing_key = 'link'
+                queue_name  = 'link_queue'
+            elif event_id in LIFECYCLE_IDS:
+                routing_key = 'lifecycle'
+                queue_name  = 'node_lifecycle'
+            else:
+                routing_key = 'create'
+                queue_name  = 'node_create'
 
-## Linux Wazuh
+            print(f"→ {queue_name:15s} | event_id={event_id or 'n/a':>3} | op={operation}", flush=True)
 
-c1 marks recognized Linux alerts and routes them to creation. c2 calls the Linux parser and dispatches on the resulting category. For an execution event it attempts to merge a process and a file for the executed image or script. For an authentication event it attempts to merge a user and a network connection when the event supplies endpoint information.
+        # c4 consumes an envelope; c2 and c3 consume the annotated event itself.
+        message = log_dict
+        if routing_key == 'link':
+            message = {"raw_log": log_dict, "event_id": log_dict['_event_id'], "node_ids": {}}
 
-A device can therefore exist even when a specific process, file, or connection is missing. When investigating Linux authentication data, check the decoded username and source fields before assuming that every alert produces an identical set of nodes. [Linux parsing and event classification](https://github.com/haithem2508/atlas-next-gen-soc/blob/main/services/graph-ingestion/neo4j_utils/constructors/linux_parser.py)
+        channel.basic_publish(
+            exchange='node_operations',
+            routing_key=routing_key,
+            body=json.dumps(message),
+            properties=pika.BasicProperties(delivery_mode=2),
+        )
+        ch.basic_ack(delivery_tag=method.delivery_tag)
 
-## Suricata
+    except Exception as e:
+        print(f"❌ c1 error: {e}")
+        import traceback; traceback.print_exc()
+        try:
+            ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
+        except Exception:
+            pass
+```
+<div class="src"><a href="https://github.com/haithem2508/atlas-next-gen-soc/blob/main/services/graph-ingestion/c1-routing_to_update_or_create.py#L68-L121"><code>c1-routing_to_update_or_create.py</code> · lines 68–121</a></div>
 
-Suricata has a dedicated RabbitMQ consumer. It calls `parse_suricata_event` and acknowledges records the parser skips. For a supported alert it resolves the source and destination IPs and the alert itself. Available flow, protocol and host data contribute additional relationships. The callback also checks an external source IP against existing indicators when the address passes its privacy check.
+1. Linux alerts are detected first and always go to creation.
+2. Windows events are classified by event ID.
+3. The decision is stamped onto the message (`_event_id`, `_operation`, `_os`) so later stages do not repeat it.
 
-An endpoint question such as “which executable opened this connection?” starts with the process-to-connection graph. A network question such as “what signature fired for this endpoint?” starts with the Suricata alert. An address shared by the two observations can suggest a follow-up investigation. Confirm the direction, timestamp and host before attributing both records to the same activity. [Suricata consumer](https://github.com/haithem2508/atlas-next-gen-soc/blob/main/services/graph-ingestion/suricata/consumer.py)
+## Sysmon coverage
+
+| ID | Sysmon event | Route | Graph effect intended |
+| ---: | --- | --- | --- |
+| 1 | Process create | create | Process, parent link |
+| 2 | File creation time changed | lifecycle | Update file and process |
+| 3 | Network connect | create | Process → connection |
+| 4 | Sysmon service state | lifecycle | Parsed; device and user only |
+| 5 | Process terminate | lifecycle | Delete process |
+| 6 | Driver load | create | Device → driver file |
+| 7 | Image load | create | Process → DLL |
+| 8 | Remote thread | link | Process → process |
+| 10 | Process access | link | Process → process |
+| 11, 15 | File create, alternate stream | create | Process → file |
+| 12 | Registry object create/delete | create | Process → registry key |
+| 13 | Registry value set | lifecycle | Update registry key |
+| 14 | Registry rename | lifecycle | Treated as deletion |
+| 17 | Pipe created | create | Process → pipe |
+| 18 | Pipe connected | link | Process → pipe |
+| 19, 20, 21 | WMI filter, consumer, binding | create | Process → WMI subscription |
+| 22 | DNS query | create | Process → DNS query |
+| 23 | File delete | lifecycle | Delete file |
+| 25 | Process tampering | lifecycle | Flag process |
+
+The ID-to-behaviour mapping is the project's own. Compare it with Microsoft's Sysmon schema before relying on it: Sysmon defines event 14 as a registry rename, for instance, while the parser treats it as a deletion.
+
+Anything without a recognised ID is treated as a generic Wazuh event.
+
+## Tolerant field access
+
+Log shippers disagree on field names, so each value is looked up under several keys: ECS-style first, then raw `data.win.*`, in both capitalizations.
+
+```python
+def _str(log, *keys, default=""):
+    for k in keys:
+        v = log.get(k)
+        if v is not None and str(v).strip():
+            return str(v).strip()
+    return default
+```
+<div class="src"><a href="https://github.com/haithem2508/atlas-next-gen-soc/blob/main/services/graph-ingestion/neo4j_utils/constructors/sysmon_parser.py#L58-L63"><code>sysmon_parser.py</code> · lines 58–63</a></div>
+
+```python
+def _parse_process(log) -> Process:
+    name = _str(log,
+                "process.name",
+                "data.win.eventdata.image",
+                "data.win.eventdata.Image")
+    # image paths like "C:\Windows\...\svchost.exe" → just take the filename
+    if "\\" in name:
+        name = name.split("\\")[-1]
+    if not name:
+        return None
+
+    return Process(
+        process_name = name,
+        process_pid  = _int(log, "process.pid",
+                            "data.win.eventdata.processId",
+                            "data.win.eventdata.ProcessId"),
+        process_guid = _str(log, "process.entity_id",
+                            "data.win.eventdata.processGuid",
+                            "data.win.eventdata.ProcessGuid") or None,
+        command_line = _str(log, "process.command_line",
+                            "data.win.eventdata.commandLine",
+                            "data.win.eventdata.CommandLine") or None,
+        image        = _str(log, "data.win.eventdata.image",
+                            "data.win.eventdata.Image") or None,
+        parent_guid  = _str(log, "data.win.eventdata.parentProcessGuid",
+                            "data.win.eventdata.ParentProcessGuid") or None,
+        parent_pid   = _int(log, "data.win.eventdata.parentProcessId",
+                            "data.win.eventdata.ParentProcessId") or None,
+        parent_name  = (_str(log, "data.win.eventdata.parentImage",
+                             "data.win.eventdata.ParentImage").split("\\")[-1]) or None,
+    )
+```
+<div class="src"><a href="https://github.com/haithem2508/atlas-next-gen-soc/blob/main/services/graph-ingestion/neo4j_utils/constructors/sysmon_parser.py#L111-L141"><code>sysmon_parser.py</code> · lines 111–141</a></div>
+
+> **Input format.** The Sysmon parser reads **flat, dotted keys** such as `"data.win.eventdata.image"`. The same data as nested JSON is not read.
+
+## One return shape for every event
+
+`parse_event` always returns the same dictionary, with `None` for what an event does not contain. Workers never need to test for missing keys.
+
+```python
+result = {
+    "event_id":         event_id,
+    "operation":        operation,
+    "timestamp":        log_dict.get("@timestamp"),
+    "device":           _parse_device(log_dict),
+    "user":             _parse_user(log_dict),
+    # populated below
+    "process":          None,
+    "network_conn":     None,
+    "file":             None,
+    "registry_key":     None,
+    "dns_query":        None,
+    "pipe":             None,
+    "wmi_subscription": None,
+    "source_process":   None,
+    "target_process":   None,
+    # termination lookup fields
+    "terminate_guid":   None,
+    "terminate_name":   None,
+    "terminate_pid":    None,
+    # raw access
+    "extra":            {},
+    "raw":              log_dict,
+}
+
+# ── Non-Sysmon (Wazuh generic) ───────────────────────────────────────────
+```
+<div class="src"><a href="https://github.com/haithem2508/atlas-next-gen-soc/blob/main/services/graph-ingestion/neo4j_utils/constructors/sysmon_parser.py#L292-L317"><code>sysmon_parser.py</code> · lines 292–317</a></div>
+
+## Worked parse
+
+Input: [`examples/sysmon-network-connect.json`](https://github.com/haithem2508/atlas-next-gen-soc/blob/main/examples/sysmon-network-connect.json). **Verified** output:
+
+```text
+event_id     = '3'
+operation    = 'create'
+timestamp    = None
+device       = Device(id=101, name=demo-workstation, ip=192.0.2.15)
+user         = User(DEMO\analyst)
+process      = Process(name=sync.exe, pid=4120, guid={aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee})
+network_conn = NC(192.0.2.15:51000 → 198.51.100.24:443)
+```
+
+`timestamp` is `None` because the parser reads `@timestamp` and the fixture uses `timestamp`.

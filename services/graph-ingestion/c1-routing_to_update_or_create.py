@@ -99,10 +99,15 @@ def callback(ch, method, properties, body):
 
             print(f"→ {queue_name:15s} | event_id={event_id or 'n/a':>3} | op={operation}", flush=True)
 
+        # c4 consumes an envelope; c2 and c3 consume the annotated event itself.
+        message = log_dict
+        if routing_key == 'link':
+            message = {"raw_log": log_dict, "event_id": log_dict['_event_id'], "node_ids": {}}
+
         channel.basic_publish(
             exchange='node_operations',
             routing_key=routing_key,
-            body=json.dumps(log_dict),
+            body=json.dumps(message),
             properties=pika.BasicProperties(delivery_mode=2),
         )
         ch.basic_ack(delivery_tag=method.delivery_tag)

@@ -140,6 +140,13 @@ def _link(a, b, rel, props, counter):
             counter[0] += 1
 
 
+def _merge_device(device):
+    """Merge the event's DEVICE node and return its element ID."""
+    if device and device.agent_id:
+        return merge_node(device, "DEVICE", ["agent_id"])
+    return None
+
+
 def _attr_links(fn, counter, *args, **kwargs):
     """Call an attribute-based link function and accumulate its count."""
     cnt = fn(*args, **kwargs)
@@ -226,6 +233,10 @@ def callback(ch, method, properties, body):
         pipe_id    = node_ids.get("pipe_id")
         wmi_id     = node_ids.get("wmi_id")
 
+        # Every process observed on a device hangs off that device, whichever
+        # event revealed it. The analyst queries rely on this edge.
+        _link(node_ids.get("device_id"), process_id, "SPAWNS", rp, links)
+
         # ── Event 1: ProcessCreate ────────────────────────────────────────
         if event_id == "1":
             # Attribute-based: USER-[USES]->DEVICE, DEVICE-[SPAWNS]->PROCESS
@@ -295,6 +306,10 @@ def callback(ch, method, properties, body):
 
             rel = "INJECTED_INTO" if event_id == "8" else "ACCESSED_PROCESS"
             _link(src_id, tgt_id, rel, rp, links)
+            # Edge-only events skip c2, so make sure the device exists here
+            device_id = _merge_device(device)
+            _link(device_id, src_id, "SPAWNS", rp, links)
+            _link(device_id, tgt_id, "SPAWNS", rp, links)
             _attr_links(link_user_device, links, agent_id, timestamp)
 
         # ── Events 11/15: FileCreate / ADS ────────────────────────────────
@@ -330,6 +345,7 @@ def callback(ch, method, properties, body):
             if p_obj and p_obj.pipe_name:
                 p_id = merge_node(p_obj, "PIPE", ["pipe_name"])
             _link(src_id, p_id, "CONNECTED_PIPE", rp, links)
+            _link(_merge_device(device), src_id, "SPAWNS", rp, links)
             _attr_links(link_user_device, links, agent_id, timestamp)
 
         # ── Events 19/20/21: WMI ─────────────────────────────────────────

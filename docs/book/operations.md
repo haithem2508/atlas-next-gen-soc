@@ -1,20 +1,51 @@
-# Operations and verification
+# Operations and troubleshooting
 
-Start diagnosis with the health endpoints and service logs. For missing events, check RabbitMQ queues and worker output. For an empty graph answer, verify the raw Cypher result. For empty knowledge results, inspect collection point counts and embedding compatibility. For a failed model turn, inspect the selected provider, credentials, and model availability.
+## Isolate a fault
 
-The browser captures illustrate an existing deployment. The dashboard and standalone graph bridge require assets outside this checkout. The analyst API, CLI, and Knowledge Control are documented here as separate entry points.
+```mermaid
+flowchart TB
+  A["no answer or wrong answer"] --> B{"Cypher returns the data?"}
+  B -- yes --> C{"was the right tool called?"}
+  C -- no --> C1["scoping or model choice"]
+  C -- yes --> C2["check the tool's query, then synthesis"]
+  B -- no --> D{"nodes present?"}
+  D -- "yes, edge missing" --> E["link_queue and c4"]
+  D -- no --> F["input queue, c1, c2, parser"]
+```
 
-Release checks should include synthetic ingestion and graph inspection, a model turn corroborated by graph results, and a Markdown ingest followed by retrieval. The documentation build requires no Atlas services. Runtime behavior should be validated on a configured stack.
+| Symptom | Look at |
+| --- | --- |
+| Input queue grows | c1 log, broker bindings |
+| Messages keep redelivering | The worker traceback: a bad message is requeued forever |
+| Queue drains, nothing in graph | Neo4j credentials; helper functions log errors without requeueing |
+| Edge-only events produce nothing | c4 log; both process fields present in the event |
+| Analyst fails at startup | Dependencies installed ([setup](setup.md)); `/tmp/atlas.log` |
+| Stream ends without an answer | `error` event, model availability |
+| Retrieval empty | Collection point count, score threshold of 0.5 |
+| No new snapshot | Counts unchanged |
+| Deep analysis fails | `GHIDRA_HOME`, `JAVA_HOME`, file type |
 
-## Fault isolation by symptom
+## Logs
 
-| Symptom | Evidence to inspect | Likely subsystem |
-| --- | --- | --- |
-| Input queue keeps growing | Queue depth and c1 logs | Broker connectivity, bindings, or event router |
-| Nodes exist but the expected edge is missing | Link queue, c4 logs, event identifiers | Relationship routing or correlation |
-| Cypher returns rows but chat has no evidence | SSE tool calls and tool results | Tool selection, scope, or query arguments |
-| A collection exists but retrieval is empty | Point count and a known-passage query | Ingestion, embedding compatibility, or collection selection |
-| Stream closes without a final response | `error` and `done` events, model availability, API logs | Provider or analyst loop |
-| Documentation deploy has no artifact | Build output, upload ID and deploy job for the same run | GitHub Pages workflow |
+| File | Source |
+| --- | --- |
+| `/tmp/atlas.log` | Analyst API and CLI |
+| `/tmp/atlas_logs/<service>.log` | Each launched process |
 
-For academic evaluation, keep the fixture, expected Cypher results, chat prompt, model identity, and observed answer together. Report whether the correct evidence was retrieved and whether the final answer faithfully described it. An evaluation across multiple fixtures can distinguish ingestion accuracy from model reasoning and document retrieval quality.
+## Continuous documentation delivery
+
+The book is built and published by GitHub Actions, with checks that fail the build if expected assets are missing.
+
+```yaml
+- name: Build and check documentation
+  run: |
+    mdbook build --dest-dir _site
+    test -s _site/index.html
+    grep -q 'reading.css' _site/index.html
+    test -s _site/diagrams/telemetry-pipeline.svg
+    test -s _site/diagrams/analyst-streaming.svg
+    test -s _site/diagrams/network-event.svg
+```
+<div class="src"><a href="https://github.com/haithem2508/atlas-next-gen-soc/blob/main/.github/workflows/pages.yml#L28-L35"><code>pages.yml</code> · lines 28–35</a></div>
+
+The repository has no automated tests of application code yet; that is on the [roadmap](limitations.md).

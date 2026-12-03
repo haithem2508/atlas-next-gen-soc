@@ -192,7 +192,7 @@ ok "Required binaries present (docker, python3, ollama, curl, ss)"
 
 # Python dependencies — auto-install only when core packages are missing,
 # unless overridden by --deps / --skip-deps / --deps-only.
-CORE_PKGS=(fastapi uvicorn langchain neo4j qdrant_client sentence_transformers reportlab dotenv multipart)
+CORE_PKGS=(fastapi uvicorn langchain langchain_neo4j neo4j qdrant_client sentence_transformers reportlab dotenv multipart)
 case "$DEPS_MODE" in
     skip)
         warn "Skipping dependency check (--skip-deps)" ;;

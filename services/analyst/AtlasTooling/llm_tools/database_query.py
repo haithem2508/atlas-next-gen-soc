@@ -137,7 +137,7 @@ def get_suspicious_processes(limit: int = 20, devices: list[str] | None = None, 
     Pass `devices`/`os` to confine results to the analyst's active graph scope."""
     try:
         scope = _scope_filter(devices, os)
-        device_join = "MATCH (p:PROCESS)-[:EXECUTES_ON]->(d:DEVICE)" if scope else "MATCH (p:PROCESS)"
+        device_join = "MATCH (d:DEVICE)-[:SPAWNS]->(p:PROCESS)" if scope else "MATCH (p:PROCESS)"
         query = f"""
         {device_join}
         WHERE (p.process_name IN ['powershell.exe', 'cmd.exe', 'SecEdit.exe', 'wmic.exe',
@@ -239,18 +239,31 @@ def get_network_connections(limit: int = 30) -> str:
         return f"Error querying network connections: {str(e)}"
 
 def get_connections_to_ip(ip: str) -> str:
-    """Get all connections to/from a specific IP."""
+    """Get all connections to/from a specific IP, with the owning process and device."""
     try:
-        query = f"""
+        query = """
         MATCH (nc:NETWORK_CONNECTION)
-        WHERE nc.source_ip = '{ip}' OR nc.destination_ip = '{ip}'
-        RETURN nc.source_ip as source, nc.destination_ip as destination, 
-               nc.destination_port as port, nc.transport as protocol
+        WHERE nc.source_ip = $ip OR nc.destination_ip = $ip
+        OPTIONAL MATCH (p:PROCESS)-[:CONNECT|INITIATES]->(nc)
+        OPTIONAL MATCH (d:DEVICE)-[:CONNECT|HAS_CONNECTION]->(nc)
+        RETURN DISTINCT nc.source_ip as source, nc.source_port as src_port,
+               nc.destination_ip as destination, nc.destination_port as port,
+               nc.transport as protocol, p.process_name as process,
+               p.process_pid as pid, d.agent_name as device
+        ORDER BY destination, port
+        LIMIT 50
         """
-        data = GRAPH_DATABASE.query(query=query)
+        data = GRAPH_DATABASE.query(query, params={"ip": ip})
         if not data:
             return f"No connections found for IP '{ip}'."
-        return "\n".join([f"  {r['source']} → {r['destination']}:{r['port']} ({r['protocol']})" for r in data])
+        lines = []
+        for r in data:
+            owner = f"{r['process']} (PID {r['pid']})" if r['process'] else "not recorded"
+            lines.append(
+                f"  {r['source']}:{r['src_port']} → {r['destination']}:{r['port']} ({r['protocol']})"
+                f" | process: {owner} | device: {r['device'] or 'not recorded'}"
+            )
+        return "\n".join(lines)
     except Exception as e:
         return f"Error querying IP connections: {str(e)}"
 
@@ -279,9 +292,9 @@ def get_files_by_user(username: str) -> str:
     """Get files accessed/created by a specific user."""
     try:
         query = f"""
-        MATCH (u:USER)-[r:ACCESSES]->(f:FILE)
+        MATCH (u:USER)-[:USES]->(:DEVICE)-[:SPAWNS]->(:PROCESS)-[:CREATED_FILE|EXECUTED|LOADED_DLL]->(f:FILE)
         WHERE u.full_name CONTAINS '{username}' OR u.username CONTAINS '{username}'
-        RETURN f.name as filename, f.path as path, f.extension as ext
+        RETURN DISTINCT f.name as filename, f.path as path, f.extension as ext
         LIMIT 20
         """
         data = GRAPH_DATABASE.query(query=query)
@@ -316,11 +329,9 @@ def get_user_process_file_chain(username: str) -> str:
     """Get complete chain: User → Device → Process → File."""
     try:
         query = f"""
-        MATCH (u:USER)-[r1:USES]->(d:DEVICE),
-              (d)<-[r2:EXECUTES_ON]-(p:PROCESS),
-              (p)-[r3:ACCESSES]->(f:FILE)
+        MATCH (u:USER)-[:USES]->(d:DEVICE)-[:SPAWNS]->(p:PROCESS)-[:CREATED_FILE|EXECUTED|LOADED_DLL]->(f:FILE)
         WHERE u.full_name CONTAINS '{username}' OR u.username CONTAINS '{username}'
-        RETURN u.full_name as user, d.agent_name as device, p.process_name as process, f.name as file
+        RETURN DISTINCT u.full_name as user, d.agent_name as device, p.process_name as process, f.name as file
         LIMIT 15
         """
         data = GRAPH_DATABASE.query(query=query)
@@ -355,7 +366,7 @@ def get_threat_indicators(timeframe_hours: int = 24, devices: list[str] | None =
     try:
         results = ["=== THREAT INDICATORS SUMMARY ==="]
         scope = _scope_filter(devices, os)
-        proc_join = "MATCH (p:PROCESS)-[:EXECUTES_ON]->(d:DEVICE)" if scope else "MATCH (p:PROCESS)"
+        proc_join = "MATCH (d:DEVICE)-[:SPAWNS]->(p:PROCESS)" if scope else "MATCH (p:PROCESS)"
 
         # Suspicious processes with execution counts
         proc_data = GRAPH_DATABASE.query(f"""
@@ -458,7 +469,7 @@ def get_device_full_snapshot(device_name: str) -> str:
 
         # Processes with parent
         procs = GRAPH_DATABASE.query(f"""
-        MATCH (p:PROCESS)-[:EXECUTES_ON]->(d:DEVICE)
+        MATCH (d:DEVICE)-[:SPAWNS]->(p:PROCESS)
         WHERE d.agent_name = '{device_name}'
         RETURN DISTINCT p.process_name as process, p.process_pid as pid,
                p.command_line as cmd, p.parent_name as parent
@@ -477,7 +488,7 @@ def get_device_full_snapshot(device_name: str) -> str:
 
         # Files accessed on this device
         files = GRAPH_DATABASE.query(f"""
-        MATCH (p:PROCESS)-[:EXECUTES_ON]->(d:DEVICE), (p)-[:ACCESSES]->(f:FILE)
+        MATCH (d:DEVICE)-[:SPAWNS]->(p:PROCESS)-[:CREATED_FILE|EXECUTED|LOADED_DLL]->(f:FILE)
         WHERE d.agent_name = '{device_name}'
         RETURN DISTINCT f.name as filename, f.path as path, f.extension as ext,
                p.process_name as process
@@ -556,7 +567,7 @@ def get_user_risk_profile(username: str) -> str:
 
         # Suspicious process count
         proc_data = GRAPH_DATABASE.query(f"""
-        MATCH (u:USER)-[:USES]->(d:DEVICE)<-[:EXECUTES_ON]-(p:PROCESS)
+        MATCH (u:USER)-[:USES]->(d:DEVICE)-[:SPAWNS]->(p:PROCESS)
         WHERE (u.full_name CONTAINS '{username}' OR u.username CONTAINS '{username}')
         AND p.process_name IN ['powershell.exe', 'cmd.exe', 'SecEdit.exe', 'wmic.exe',
                                 'rundll32.exe', 'certutil.exe', 'mshta.exe', 'cscript.exe',
@@ -566,7 +577,7 @@ def get_user_risk_profile(username: str) -> str:
 
         # Suspicious file count
         file_data = GRAPH_DATABASE.query(f"""
-        MATCH (u:USER)-[:ACCESSES]->(f:FILE)
+        MATCH (u:USER)-[:USES]->(:DEVICE)-[:SPAWNS]->(:PROCESS)-[:CREATED_FILE|EXECUTED|LOADED_DLL]->(f:FILE)
         WHERE (u.full_name CONTAINS '{username}' OR u.username CONTAINS '{username}')
         AND (f.extension IN ['ps1', 'vbs', 'bat', 'cmd', 'scr', 'hta']
              OR toLower(f.path) CONTAINS 'temp')
@@ -777,7 +788,7 @@ def get_high_risk_correlations() -> str:
 
         # Users + LOLBin processes
         lolbin_users = GRAPH_DATABASE.query("""
-        MATCH (u:USER)-[:USES]->(d:DEVICE)<-[:EXECUTES_ON]-(p:PROCESS)
+        MATCH (u:USER)-[:USES]->(d:DEVICE)-[:SPAWNS]->(p:PROCESS)
         WHERE p.process_name IN ['powershell.exe', 'cmd.exe', 'SecEdit.exe', 'wmic.exe',
                                   'rundll32.exe', 'certutil.exe', 'mshta.exe', 'cscript.exe',
                                   'wscript.exe', 'bitsadmin.exe', 'regsvr32.exe']

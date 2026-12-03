@@ -1,34 +1,109 @@
-# System architecture and design decisions
+# System architecture
 
-Atlas joins two different investigation tasks. One task reconstructs a sequence of activity from telemetry. The other interprets the activity using documents or a model. The division between the graph workers, knowledge tools and analyst service makes it possible to inspect the evidence at each boundary.
+Atlas separates two kinds of work. **Ingestion** reconstructs what happened and stores it deterministically. **Analysis** interprets it, with a language model that can only learn about the environment through tools. The databases are the boundary between them.
 
-![Endpoint events pass through RabbitMQ workers to Neo4j. Document ingestion feeds Qdrant. The analyst reads from both paths.](diagrams/telemetry-pipeline.svg)
+## Component map
 
-## Start with the question each service can answer
+```mermaid
+flowchart TB
+  subgraph Sources
+    S1["Windows Sysmon<br/>via Wazuh"]
+    S2["Linux Wazuh alerts"]
+    S3["Suricata EVE alerts<br/>via Logstash"]
+    S4["PDF and Markdown"]
+    S5["Suspicious binaries"]
+  end
+  subgraph Pipeline["services/graph-ingestion"]
+    Q1(["new_logs"]) --> C1["c1 router"]
+    C1 --> C2["c2 create"]
+    C1 --> C3["c3 lifecycle"]
+    C1 --> C4["c4 relationships"]
+    C2 --> C4
+    C3 --> C4
+    C4 --> C5["c5 snapshots"]
+    C3 --> C5
+    SC["Suricata consumer"]
+  end
+  S1 --> Q1
+  S2 --> Q1
+  S3 --> SC
+  C2 --> N[("Neo4j")]
+  C3 --> N
+  C4 --> N
+  SC --> N
+  N --> C5
+  S4 --> K["Knowledge ingestion"] --> V[("Qdrant")]
+  S5 --> RE["Static analysis :5055"]
+  subgraph Analyst["services/analyst"]
+    API["FastAPI :5500"]
+    CLI["Terminal CLI"]
+  end
+  N --> API
+  V --> API
+  RE <--> API
+  N --> CLI
+  V --> CLI
+  API --> LLM["Bedrock or Ollama"]
+  API --> OUT["Reports · TheHive · Shuffle · Firewall · AbuseIPDB"]
+```
 
-| Question | Owner | Evidence available |
+## Processes and ports
+
+| Process | Port | Started by | Source |
+| --- | ---: | --- | --- |
+| Analyst API | 5500 | `start_atlas.sh` | [`callbackWrapper.py`](https://github.com/haithem2508/atlas-next-gen-soc/blob/main/services/analyst/callbackWrapper.py) |
+| Knowledge Control | 8001 | `start_atlas.sh` | [`atlas_kb.py`](https://github.com/haithem2508/atlas-next-gen-soc/blob/main/interfaces/knowledge-control/atlas_kb.py) |
+| Static analysis | 5055 | `start_atlas.sh` | [`re_api.py`](https://github.com/haithem2508/atlas-next-gen-soc/blob/main/services/static-analysis/re_api.py) |
+| Graph workers c1–c5, Suricata | none | `start_atlas.sh` | [`graph-ingestion`](https://github.com/haithem2508/atlas-next-gen-soc/tree/main/services/graph-ingestion) |
+| Neo4j | 7474, 7687 | Docker Compose | |
+| Qdrant | 6333, 6334 | Docker Compose | |
+| RabbitMQ | 5672, 15672 | Docker Compose | |
+| Ollama | 11434 | `start_atlas.sh` | |
+
+## One question, end to end
+
+```mermaid
+sequenceDiagram
+  participant S as SIEM
+  participant R as RabbitMQ
+  participant W as Workers c1, c2, c4
+  participant G as Neo4j
+  participant A as Analyst API
+  participant M as Model
+  participant U as Analyst
+  S->>R: Sysmon event 3
+  R->>W: classify, merge entities, link
+  W->>G: PROCESS -[CONNECT]-> NETWORK_CONNECTION
+  U->>A: POST /api/chat
+  A->>M: history + scoped tools
+  M-->>A: tool call
+  A->>G: Cypher
+  G-->>A: rows
+  A->>M: tool result
+  M-->>A: answer
+  A-->>U: SSE: tool_call, tool_result, response, done
+```
+
+## State, and who owns it
+
+| State | Location | Written by | Lifetime |
+| --- | --- | --- | --- |
+| Entity graph | Neo4j volume | Graph workers | Mutable: lifecycle events delete nodes |
+| Vectors and chunk payloads | Qdrant volume | Ingestion paths | Until the collection is removed |
+| In-flight events | RabbitMQ durable queues | Producers and workers | Until acknowledged |
+| Graph snapshots | `services/graph-ingestion/snapshots/` | c5 | Append-only JSON files |
+| Conversations | `services/analyst/atlas_sessions/` | Analyst API | Until reset or removed |
+| Model spend ledger | `/tmp/atlas_logs/bedrock_spend.json` | Cost guard | As long as `/tmp` persists |
+| PDF reports | `/tmp/atlas_reports/` | Reporting tools | As long as `/tmp` persists |
+| Binary analysis cache | `services/static-analysis/re_cache/` | RE service | Keyed by SHA-256 |
+
+The graph is *current* state, a conversation is *historical*. An old answer may cite a node that a later termination event removed. Save the query result alongside any finding you need to defend.
+
+## Trust boundaries
+
+| Boundary | What crosses it | Control in the code |
 | --- | --- | --- |
-| Did the event reach an input queue? | RabbitMQ and c1 | Exchange binding, delivery, router output |
-| Which process communicated with the endpoint? | c2, c4 and Neo4j | Resolved node identities, directed relationship and properties |
-| Which handbook passage describes escalation? | Knowledge ingestion and Qdrant | Stored chunk, source metadata and retrieval result |
-| How did the analyst arrive at this answer? | FastAPI streaming loop | Session, tool name, arguments, bounded result summary and final text |
-| Which binary was analyzed? | Static-analysis service | SHA-256, job status and cached analysis |
-| Which result can be shared? | Reporting tools | Generated report and the evidence used to check it |
-
-## Walk across the process boundaries
-
-1. **Infrastructure starts first.** The root Compose configuration provides RabbitMQ, Neo4j and Qdrant with persistent volumes. The shell launcher coordinates local Python processes and checks service availability. A running database alone provides neither ingestion nor a chat endpoint. [Compose configuration](https://github.com/haithem2508/atlas-next-gen-soc/blob/main/docker-compose.yml) · [Launcher](https://github.com/haithem2508/atlas-next-gen-soc/blob/main/scripts/start_atlas.sh)
-2. **Telemetry moves asynchronously.** Workers acknowledge broker deliveries and create graph entities and relationships in separate callbacks. Queue depth can show a backlog between stages. The graph can briefly contain a process and endpoint before their relationship is present.
-3. **Queries read materialized evidence.** The graph tool definitions describe their inputs to the model, while the query module determines which rows Neo4j actually returns. Inspect both when a plausible prompt produces an unexpected answer. [Tool definitions](https://github.com/haithem2508/atlas-next-gen-soc/blob/main/services/analyst/AtlasTooling/ReadQueryData.py) · [Query implementation](https://github.com/haithem2508/atlas-next-gen-soc/blob/main/services/analyst/AtlasTooling/llm_tools/database_query.py)
-4. **Documents enter on a second path.** PDF or Markdown content is chunked, embedded and saved in Qdrant. A graph edge can identify the process and destination. A retrieved passage can explain which evidence the local handbook requires for escalation.
-5. **The API assembles the answer.** Session history, a selected model, scoped tools and optional collection selection enter the agent loop. Tool results become new messages that the model can use in a subsequent round. The streaming endpoint exposes that sequence to the client. [Analyst implementation](https://github.com/haithem2508/atlas-next-gen-soc/blob/main/services/analyst/callbackWrapper.py)
-
-## Three different forms of state
-
-Neo4j holds mutable entities and relationships. The c5 snapshot worker separately exports selected graph states when the observed counts change. Qdrant stores semantic representations and chunk payloads. The analyst saves conversation history so follow-up questions have context. A conversation may outlive the graph state on which its earlier answer was based. For a repeatable finding, keep the fixture, direct database result, and model response together.
-
-## Research contribution and tradeoffs
-
-Atlas makes one investigation inspectable at multiple levels. A reviewer can follow an input record through a parser, inspect the edge produced by deterministic code, identify the tool that queried the graph, and compare the model's conclusion to those rows. The two labs exercise this design with a known network connection and a short handbook passage.
-
-This design introduces measurable tradeoffs. Staged writes create temporary gaps between nodes and edges. Merge keys can collapse repeated observations. Retrieval quality depends on chunking and collection selection. A model can retrieve the correct passage and still misinterpret it. Those failure modes lead to separate evaluation questions for ingestion, retrieval and synthesis.
+| Telemetry → parsers | Attacker-influenced strings | Typed model objects; Cypher parameters for values on the write path |
+| Binary → RE service | Hostile files | Never executed; flat filenames confined to one directory; size caps |
+| Model → tools | Model-chosen names and arguments | Typed argument schemas; see [limitations](limitations.md) for query interpolation |
+| Browser → analyst API | Prompts, raw Cypher | **No authentication.** Run on a trusted, isolated network only |
