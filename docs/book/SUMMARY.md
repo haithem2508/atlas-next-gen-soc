@@ -1,12 +1,17 @@
 # Summary
 
 - [Atlas SOC](overview.md)
+- [System architecture and design decisions](system-design.md)
 - [Local setup](setup.md)
 - [Telemetry pipeline](pipeline.md)
+- [Source-specific ingestion](ingestion-models.md)
 - [Neo4j graph model](graph.md)
 - [Analyst API and CLI](analyst.md)
 - [Tools and MCP](tools-and-mcp.md)
+- [Graph tool reference](query-reference.md)
 - [Knowledge retrieval](knowledge.md)
 - [Reports and static analysis](analysis.md)
 - [Worked investigation](investigation.md)
+- [Lab 2 — Policy retrieval](knowledge-lab.md)
 - [Operations and verification](operations.md)
+- [Evaluate an investigation](review-method.md)

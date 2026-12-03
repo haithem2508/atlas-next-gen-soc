@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="466" viewBox="0 0 1000 466" role="img" aria-labelledby="title desc">
+<title id="title">One Sysmon event becomes a graph relationship</title>
+<desc id="desc">The parser reads a process GUID and connection tuple. Worker c2 resolves two graph identifiers, and c4 uses both identifiers to merge a CONNECT relationship between the process and the connection.</desc>
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#087469"/></marker></defs>
+<rect width="1000" height="466" rx="16" fill="#f3f8f7"/>
+<g font-family="sans-serif" fill="#15343a">
+<text x="40" y="48" font-size="28" font-weight="bold">Inside a Sysmon NetworkConnect event</text>
+<text x="40" y="82" font-size="18">Follow the same process and endpoint from JSON fields to a directed edge.</text>
+<g fill="#fff" stroke="#9abbb8"><rect x="40" y="114" width="430" height="84" rx="10"/><rect x="530" y="114" width="430" height="84" rx="10"/>
+<rect x="40" y="245" width="430" height="70" rx="10"/><rect x="530" y="245" width="430" height="70" rx="10"/></g>
+<g text-anchor="middle" font-size="21" font-weight="bold"><text x="255" y="147">Process fields</text><text x="745" y="147">Connection fields</text><text x="255" y="276">c2 resolves process_id</text><text x="745" y="276">c2 resolves network_id</text></g>
+<g text-anchor="middle" font-size="16"><text x="255" y="177">Image sync.exe · PID 4120 · process GUID</text><text x="745" y="177">192.0.2.15:51000 → 198.51.100.24:443</text><text x="255" y="299">Merge by GUID when present</text><text x="745" y="299">Merge by source and destination IPs and ports</text></g>
+<g fill="none" stroke="#087469" stroke-width="3" marker-end="url(#head)"><path d="M255 199V240"/><path d="M745 199V240"/><path d="M255 317V373"/><path d="M745 317V373"/><path d="M400 402H600"/></g>
+<g fill="#173f46"><rect x="113" y="378" width="284" height="50" rx="24"/><rect x="604" y="378" width="282" height="50" rx="24"/></g>
+<g text-anchor="middle" font-weight="bold" font-size="17"><text x="255" y="409" fill="white">PROCESS</text><text x="745" y="409" fill="white">NETWORK_CONNECTION</text><text x="500" y="385">c4 · CONNECT</text></g></g></svg>

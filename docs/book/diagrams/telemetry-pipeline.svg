@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 555" role="img" aria-labelledby="title desc">
+<title id="title">From telemetry to analyst evidence</title><desc id="desc">RabbitMQ routes endpoint and Suricata events. Graph workers maintain Neo4j and snapshots. Documents feed Qdrant. The analyst queries both stores.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#70c4d3"/></marker></defs>
+<rect width="960" height="555" rx="22" fill="#10212d"/>
+<text x="40" y="49" font-family="system-ui,sans-serif" font-size="27" font-weight="700" fill="#f1f8fb">From telemetry to analyst evidence</text>
+<g fill="none" stroke="#70c4d3" stroke-width="2.5" marker-end="url(#arrow)">
+  <path d="M240 119 H290"/>
+  <path d="M490 119 H540"/>
+  <path d="M640 153 V210"/>
+  <path d="M540 244 H490"/>
+  <path d="M240 244 H290"/>
+  <path d="M640 278 V335"/>
+  <path d="M390 278 V335"/>
+  <path d="M240 369 H290"/>
+  <path d="M140 455 V403"/>
+</g>
+<g font-family="system-ui,sans-serif">
+<rect x="40" y="85" width="200" height="68" rx="11" fill="#193748" stroke="#4b8595"/>
+<text x="140" y="112" text-anchor="middle" fill="#f1f8fb" font-weight="700" font-size="18">Wazuh / Sysmon</text>
+<text x="140" y="136" text-anchor="middle" fill="#b7d9e1" font-size="14">Endpoint telemetry</text></g>
+<g font-family="system-ui,sans-serif">
+<rect x="290" y="85" width="200" height="68" rx="11" fill="#193748" stroke="#4b8595"/>
+<text x="390" y="112" text-anchor="middle" fill="#f1f8fb" font-weight="700" font-size="18">RabbitMQ</text>
+<text x="390" y="136" text-anchor="middle" fill="#b7d9e1" font-size="14">new_logs</text></g>
+<g font-family="system-ui,sans-serif">
+<rect x="540" y="85" width="200" height="68" rx="11" fill="#193748" stroke="#4b8595"/>
+<text x="640" y="112" text-anchor="middle" fill="#f1f8fb" font-weight="700" font-size="18">c1 routes events</text>
+<text x="640" y="136" text-anchor="middle" fill="#b7d9e1" font-size="14">node_operations</text></g>
+<g font-family="system-ui,sans-serif">
+<rect x="40" y="210" width="200" height="68" rx="11" fill="#193748" stroke="#4b8595"/>
+<text x="140" y="237" text-anchor="middle" fill="#f1f8fb" font-weight="700" font-size="18">Suricata</text>
+<text x="140" y="261" text-anchor="middle" fill="#b7d9e1" font-size="14">Separate consumer</text></g>
+<g font-family="system-ui,sans-serif">
+<rect x="290" y="210" width="200" height="68" rx="11" fill="#193748" stroke="#4b8595"/>
+<text x="390" y="237" text-anchor="middle" fill="#f1f8fb" font-weight="700" font-size="18">Neo4j</text>
+<text x="390" y="261" text-anchor="middle" fill="#b7d9e1" font-size="14">Entities and relationships</text></g>
+<g font-family="system-ui,sans-serif">
+<rect x="540" y="210" width="200" height="68" rx="11" fill="#193748" stroke="#4b8595"/>
+<text x="640" y="237" text-anchor="middle" fill="#f1f8fb" font-weight="700" font-size="18">c2 / c3 / c4</text>
+<text x="640" y="261" text-anchor="middle" fill="#b7d9e1" font-size="14">Merge, update, and link</text></g>
+<g font-family="system-ui,sans-serif">
+<rect x="540" y="335" width="200" height="68" rx="11" fill="#193748" stroke="#4b8595"/>
+<text x="640" y="362" text-anchor="middle" fill="#f1f8fb" font-weight="700" font-size="18">c5 snapshots</text>
+<text x="640" y="386" text-anchor="middle" fill="#b7d9e1" font-size="14">Selected graph states</text></g>
+<g font-family="system-ui,sans-serif">
+<rect x="290" y="335" width="200" height="68" rx="11" fill="#193748" stroke="#4b8595"/>
+<text x="390" y="362" text-anchor="middle" fill="#f1f8fb" font-weight="700" font-size="18">Atlas analyst</text>
+<text x="390" y="386" text-anchor="middle" fill="#b7d9e1" font-size="14">Evidence and synthesis</text></g>
+<g font-family="system-ui,sans-serif">
+<rect x="40" y="335" width="200" height="68" rx="11" fill="#193748" stroke="#4b8595"/>
+<text x="140" y="362" text-anchor="middle" fill="#f1f8fb" font-weight="700" font-size="18">Qdrant</text>
+<text x="140" y="386" text-anchor="middle" fill="#b7d9e1" font-size="14">Document retrieval</text></g>
+<g font-family="system-ui,sans-serif">
+<rect x="40" y="455" width="200" height="68" rx="11" fill="#193748" stroke="#4b8595"/>
+<text x="140" y="482" text-anchor="middle" fill="#f1f8fb" font-weight="700" font-size="18">Markdown / PDF</text>
+<text x="140" y="506" text-anchor="middle" fill="#b7d9e1" font-size="14">Chunk and embed</text></g>
+</svg>

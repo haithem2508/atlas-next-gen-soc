@@ -4,6 +4,10 @@ Atlas SOC is a research prototype for investigating security telemetry with a gr
 
 The [synthetic investigation](examples/README.md) follows one Sysmon network event from ingestion to an analyst question. It shows how Atlas associates a destination IP and port with the process that initiated the connection.
 
+## Documentation
+
+Start with the [system architecture](docs/book/system-design.md), follow [one Sysmon event through the code](docs/book/investigation.md), then [add policy evidence](docs/book/knowledge-lab.md). The [evaluation guide](docs/book/review-method.md) explains how to test each layer independently.
+
 ## Architecture
 
 1. **Ingest telemetry.** RabbitMQ delivers Windows Sysmon and Linux Wazuh events to graph workers. A separate consumer processes Suricata alerts.
