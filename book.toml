@@ -1,0 +1,11 @@
+[book]
+title = "Atlas SOC"
+description = "Architecture, tooling, and investigations for the Atlas SOC research prototype"
+language = "en"
+src = "docs/book"
+
+[output.html]
+git-repository-url = "https://github.com/haithem2508/atlas-next-gen-soc"
+
+[output.html.search]
+enable = true

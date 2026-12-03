@@ -22,6 +22,27 @@ The [synthetic investigation](examples/README.md) follows one Sysmon network eve
 
 See the [architecture and configuration guide](docs/architecture.md) for the queue topology, entry points, and integration settings.
 
+## System screenshots
+
+These screenshots show an existing Atlas deployment.
+
+![Atlas Neo4j graph with a process linked to a file](docs/book/screenshots/atlas-process-file.png)
+
+*Atlas graph view showing a process linked to the file it created.*
+
+![Atlas deployment architecture from telemetry collection to analysis](docs/book/screenshots/atlas-architecture.png)
+
+*Deployment diagram showing telemetry collection, SIEM processing, alerting, and incident response.*
+
+<details>
+<summary>Project overview graphic</summary>
+
+![Atlas project overview graphic](docs/book/screenshots/atlas-project-overview.png)
+
+</details>
+
+[Read the documentation book](docs/book/SUMMARY.md) · [GitHub Pages](https://haithem2508.github.io/atlas-next-gen-soc/)
+
 ## Local setup
 
 The startup script targets Linux with Python, Docker Compose, Ollama, curl, and the iproute2 utilities. The dependency manifest includes Torch and CUDA packages from the development environment. Installation on other platforms and CPU-only configurations has not been verified.

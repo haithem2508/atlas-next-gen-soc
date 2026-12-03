@@ -55,3 +55,7 @@ build/
 .claude
 .AGENT.MD
 .CLAUDE.MD
+
+# Generated documentation
+/book/
+/_site/

@@ -23,4 +23,4 @@ Use [the environment example](../.env.example) for Neo4j, RabbitMQ, Qdrant, Olla
 
 Basic static analysis runs independently of Ghidra. Deeper analysis requires a compatible Java installation and Ghidra. The [static-analysis service](../services/static-analysis/re_api.py) analyzes files without executing them.
 
-Old deployment and ingestion paths are compatibility links to the new service directories. The root Compose file defines the main local stack. Local archives, configuration, sessions, model caches, database state, and binary samples are excluded by the repository ignore rules.
+The root Compose file defines the main local stack. Local archives, configuration, sessions, model caches, database state, and binary samples are excluded by the repository ignore rules.
