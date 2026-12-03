@@ -1,0 +1,51 @@
+# Local configuration and archived material
+.env
+.env.*
+!.env.example
+/.local/
+/.aws/
+/.agents/
+/.codex/
+/~/
+.scannerApiEndpoints
+
+# Python and model caches
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.model_cache/
+
+# Logs, knowledge stores, and generated analysis
+*.log
+*.pid
+atlas_kb_store/
+qdrant_data/
+snapshots/
+atlas_sessions/
+re_cache/
+*.sqlite3
+*.pdf
+/services/analyst/indicators/*
+!/services/analyst/indicators/README.md
+!/services/analyst/indicators/.gitkeep
+
+# Developer tools, build outputs, and local credentials
+.cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+node_modules/
+.next/
+dist/
+build/
+*.egg-info/
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite3-*
+*.db-wal
+*.db-shm

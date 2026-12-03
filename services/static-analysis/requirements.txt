@@ -1,0 +1,12 @@
+# Atlas RE microservice — Phase 1 (static triage, binutils + stdlib only)
+fastapi
+uvicorn
+pydantic
+
+# ── Phase 2+ (added when those phases land) ──────────────────────────────────
+# capstone          # disassembly
+# pefile            # PE parsing
+# pyelftools        # ELF parsing
+# yara-python       # signature scanning
+# (system pkgs: radare2, binwalk, floss, capa, openjdk-17 + ghidra, sysdig)
+python-multipart

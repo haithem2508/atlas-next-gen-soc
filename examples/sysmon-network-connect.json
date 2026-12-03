@@ -1,0 +1,16 @@
+{
+  "timestamp": "2026-01-15T10:00:00.000Z",
+  "agent.id": "101",
+  "agent.name": "demo-workstation",
+  "agent.ip": "192.0.2.15",
+  "data.win.system.eventID": "3",
+  "data.win.eventdata.user": "DEMO\\analyst",
+  "data.win.eventdata.image": "C:\\Demo\\sync.exe",
+  "data.win.eventdata.processId": "4120",
+  "data.win.eventdata.processGuid": "{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}",
+  "data.win.eventdata.sourceIp": "192.0.2.15",
+  "data.win.eventdata.destinationIp": "198.51.100.24",
+  "data.win.eventdata.sourcePort": "51000",
+  "data.win.eventdata.destinationPort": "443",
+  "data.win.eventdata.protocol": "tcp"
+}
