@@ -40,12 +40,23 @@ flowchart LR
 | --- | --- | --- |
 | **Event-driven pipeline** | Six RabbitMQ consumers with durable queues, manual acknowledgement and idempotent `MERGE` writes | [Pipeline](docs/book/pipeline.md) |
 | **Multi-source parsing** | 22 Sysmon event IDs, Linux auditd/Wazuh categorization, Suricata EVE alerts | [Parsing](docs/book/ingestion-models.md) |
-| **Graph modelling** | Process ancestry, connections, files, registry, DNS, pipes and WMI | [Graph model](docs/book/graph.md) |
+| **Graph modelling** | Fixed, hand-written schema: `USER`, `DEVICE`, `PROCESS`, `NETWORK_CONNECTION`, `FILE`, registry, DNS, pipes and WMI for endpoints; `Alert`, `IOC` and flow nodes for Suricata | [Graph model](docs/book/graph.md) |
 | **Agentic AI** | Custom streaming tool loop, concurrent execution, context compaction, 48 tools | [Agent loop](docs/book/agent-loop.md) |
 | **LLM operations** | Provider fallback, token ledger, budget caps and kill switch | [Model routing](docs/book/model-routing.md) |
-| **RAG** | Three ingestion paths into Qdrant with collection-scoped retrieval | [Knowledge](docs/book/knowledge.md) |
+| **RAG** | Three ingestion paths into Qdrant. Threat intelligence and company policy live in separate collections, and the `seek_knowledge` tool queries one at a time (top 6 hits, similarity ≥ 0.5) | [Knowledge](docs/book/knowledge.md) |
+| **Deterministic risk scoring** | `get_user_risk_profile` computes a 0–100 score in code from device count, LOLBin processes and suspicious files, then maps it to LOW / MEDIUM / HIGH / CRITICAL. The LLM reads the result and does not compute it | [Tools](docs/book/tools-and-mcp.md) |
+| **MITRE ATT&CK** | The analyst prompt asks for technique IDs; TheHive cases are tagged with them and the case report resolves 35 techniques to name, tactic and attack.mitre.org link; knowledge chunks are auto-tagged with `Txxxx` IDs | [Reports](docs/book/reports.md) |
 | **Malware analysis** | Ghidra headless pipeline with syscall, capability and IOC extraction | [Static analysis](docs/book/analysis.md) |
 | **SOAR automation** | YAML-to-Shuffle workflow compiler with branching and reusable blocks | [Compiler](docs/book/shuffle.md) |
+
+## How the analyst reasons
+
+The analyst is a tool-calling loop. It does not follow a fixed script: the model picks tools, and each step is streamed to the client.
+
+1. **Graph first.** The model queries Neo4j through typed tools. Flags such as LOLBin execution, connections to ports outside a fixed allow-list, and users spread across several devices are plain Cypher and Python rules in the tool code.
+2. **Knowledge second.** The system prompt tells the model to call `seek_knowledge` for every suspicious process, file or IP, using `threat_intel_kb` for attack techniques and `global_policy_kb` for policy and compliance questions. Keeping them in separate collections keeps each retrieval narrow.
+3. **Scoring in code.** Risk levels come from the scoring function above, not from the model's judgement.
+4. **Output.** Findings go out as a PDF report, a TheHive case or alert with ATT&CK tags, a Shuffle workflow, or a firewall block.
 
 ## Repository layout
 
@@ -81,4 +92,4 @@ Then open <http://localhost:5500/docs> and follow [Lab 1](docs/book/investigatio
 
 ## Status
 
-Research prototype, intended for isolated lab networks: the services have no authentication. The documentation separates what was verified from what is expected, and tracks defects openly in [Known limitations and roadmap](docs/book/limitations.md).
+Research prototype, intended for isolated lab networks: the services have no authentication. Tools are wired through LangChain, so there is no MCP server or client. The graph schema is fixed in the parsers, with no learned baseline of normal behaviour, and there is no STIX export, analyst-authored rule store, or per-system knowledge base. The documentation separates what was verified from what is expected, and tracks defects openly in [Known limitations and roadmap](docs/book/limitations.md).
