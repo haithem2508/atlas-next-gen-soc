@@ -24,7 +24,7 @@ Every maintained file, with the chapter that explains it.
 | --- | --- | --- |
 | `callbackWrapper.py` | API and agent loop | [Analyst](analyst.md) |
 | `modelCallBack.py` | CLI | [CLI](cli.md) |
-| `AtlasTooling/ReadQueryData.py` | Tool schemas | [Tools](tools-and-mcp.md) |
+| `AtlasTooling/ReadQueryData.py` | Tool schemas | [Tools](tools.md) |
 | `AtlasTooling/llm_tools/database_query.py` | Cypher | [Reference](query-reference.md) |
 | `AtlasTooling/llm_tools/proprteies/*.py` | Connection settings | [Configuration](configuration.md) |
 | `AtlasTooling/model_registry.py`, `cost_guard.py` | Models and budget | [Routing](model-routing.md) |

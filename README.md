@@ -44,7 +44,8 @@ flowchart LR
 | **Agentic AI** | Custom streaming tool loop, concurrent execution, context compaction, 48 tools | [Agent loop](docs/book/agent-loop.md) |
 | **LLM operations** | Provider fallback, token ledger, budget caps and kill switch | [Model routing](docs/book/model-routing.md) |
 | **RAG** | Three ingestion paths into Qdrant. Threat intelligence and company policy live in separate collections, and the `seek_knowledge` tool queries one at a time (top 6 hits, similarity ≥ 0.5) | [Knowledge](docs/book/knowledge.md) |
-| **Deterministic risk scoring** | `get_user_risk_profile` computes a 0–100 score in code from device count, LOLBin processes and suspicious files, then maps it to LOW / MEDIUM / HIGH / CRITICAL. The LLM reads the result and does not compute it | [Tools](docs/book/tools-and-mcp.md) |
+| **Hybrid retrieval (graph + vector)** | Two retrieval paths feed the model: typed Cypher tools over the Neo4j graph for relationships (process → file → connection → user) and Qdrant vector search for threat intelligence and policy. The model chooses and combines them through tool calls; there is no embedding index over the graph itself | [Tools](docs/book/tools.md) · [Knowledge](docs/book/knowledge.md) |
+| **Deterministic risk scoring** | `get_user_risk_profile` computes a 0–100 score in code from device count, LOLBin processes and suspicious files, then maps it to LOW / MEDIUM / HIGH / CRITICAL. The LLM reads the result and does not compute it | [Tools](docs/book/tools.md) |
 | **MITRE ATT&CK** | The analyst prompt asks for technique IDs; TheHive cases are tagged with them and the case report resolves 35 techniques to name, tactic and attack.mitre.org link; knowledge chunks are auto-tagged with `Txxxx` IDs | [Reports](docs/book/reports.md) |
 | **Malware analysis** | Ghidra headless pipeline with syscall, capability and IOC extraction | [Static analysis](docs/book/analysis.md) |
 | **SOAR automation** | YAML-to-Shuffle workflow compiler with branching and reusable blocks | [Compiler](docs/book/shuffle.md) |
@@ -54,9 +55,10 @@ flowchart LR
 The analyst is a tool-calling loop. It does not follow a fixed script: the model picks tools, and each step is streamed to the client.
 
 1. **Graph first.** The model queries Neo4j through typed tools. Flags such as LOLBin execution, connections to ports outside a fixed allow-list, and users spread across several devices are plain Cypher and Python rules in the tool code.
-2. **Knowledge second.** The system prompt tells the model to call `seek_knowledge` for every suspicious process, file or IP, using `threat_intel_kb` for attack techniques and `global_policy_kb` for policy and compliance questions. Keeping them in separate collections keeps each retrieval narrow.
-3. **Scoring in code.** Risk levels come from the scoring function above, not from the model's judgement.
-4. **Output.** Findings go out as a PDF report, a TheHive case or alert with ATT&CK tags, a Shuffle workflow, or a firewall block.
+2. **Knowledge second.** The CLI system prompt (`modelCallBack.py`) tells the model to call `seek_knowledge` for every suspicious process, file or IP, using `threat_intel_kb` for attack techniques and `global_policy_kb` for policy and compliance questions. Keeping them in separate collections keeps each retrieval narrow.
+3. **Grounded answers.** The system prompt requires every claim to come from tool output and tells the model to say so when the data is thin or ambiguous. The streaming API emits each `tool_call` (name and arguments) and `tool_result` summary before the final answer, so a client can show which graph or knowledge-base evidence supports a finding. The answer itself is free text: there is no structured citation or confidence field.
+4. **Scoring in code.** Risk levels come from the scoring function above, not from the model's judgement.
+5. **Output.** Findings go out as a PDF report, a TheHive case or alert with ATT&CK tags, a Shuffle workflow, or a firewall block.
 
 ## Repository layout
 

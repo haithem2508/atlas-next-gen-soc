@@ -51,10 +51,6 @@ build/
 *.db-shm
 
 .gitignore
-.claude/*
-.claude
-.AGENT.MD
-.CLAUDE.MD
 
 # Generated documentation
 /book/

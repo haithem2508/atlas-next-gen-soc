@@ -24,7 +24,7 @@
 
 - [Analyst service](analyst.md)
 - [The agent loop](agent-loop.md)
-- [Tool layer](tools-and-mcp.md)
+- [Tool layer](tools.md)
 - [Graph tool reference](query-reference.md)
 - [Model routing and cost guard](model-routing.md)
 - [Sessions and persistence](session-lifecycle.md)

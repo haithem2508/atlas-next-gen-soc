@@ -131,6 +131,6 @@ def search_graph_entities(query: str, limit: int = 20) -> str:
 
 These six tools predate the current graph schema; several filter on properties or labels the workers do not write. The [roadmap](limitations.md) lists the differences.
 
-## About MCP
+## Protocol: LangChain tools, not MCP
 
-The project has been described as using the Model Context Protocol. This checkout wires tools through **LangChain**; it contains no MCP server, client or transport. If MCP support lives elsewhere, it is not documented here.
+Tools are plain LangChain `StructuredTool` objects registered in-process and called by the agent loop. The repository contains no Model Context Protocol server, client or transport, so these 48 tools are not reachable from other MCP clients. The schemas above (a Pydantic input model plus a description) are the natural starting point for an MCP server, but none is implemented. See [limitations](limitations.md).

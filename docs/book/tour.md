@@ -170,7 +170,7 @@ def _scope_tools(prompt: str) -> list:
 ```
 <div class="src"><a href="https://github.com/haithem2508/atlas-next-gen-soc/blob/main/services/analyst/callbackWrapper.py#L668-L693"><code>callbackWrapper.py</code> · lines 668–693</a></div>
 
-**Shows:** practical context engineering. *Verified:* a plain connection question is offered 32 of the 48 tools; a malware triage request is offered 39. → [Tool layer](tools-and-mcp.md)
+**Shows:** practical context engineering. *Verified:* a plain connection question is offered 32 of the 48 tools; a malware triage request is offered 39. → [Tool layer](tools.md)
 
 ## 6. A flat context window across many tool rounds
 
